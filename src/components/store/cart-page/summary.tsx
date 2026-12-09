@@ -32,8 +32,12 @@ const CartSummary: FC<Props> = ({ cartItems, shippingFees }) => {
     }
 
     if (isLoaded && !isSignedIn) {
-      toast.error("Please sign in to proceed to checkout");
-      router.push("/sign-in?redirect_url=/cart");
+      trackCheckoutStarted({
+        total,
+        itemCount: cartItems.reduce((sum, item) => sum + item.quantity, 0),
+        contentIds: cartItems.map((item) => item.productId),
+      });
+      router.push("/checkout");
       return;
     }
     

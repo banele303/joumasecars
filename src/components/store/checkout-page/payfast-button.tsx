@@ -2,14 +2,29 @@
 import { useState } from "react";
 import { Button } from "@/components/store/ui/button";
 import { trackMetaAddPaymentInfo } from "@/lib/meta-pixel";
+import { GuestCheckoutValues } from "./guest-checkout-form";
+import { useCartStore } from "@/cart-store/useCartStore";
 import toast from "react-hot-toast";
+
+export interface GuestCartItemPayload {
+  productId: string;
+  variantId: string;
+  sizeId: string;
+  quantity: number;
+}
 
 interface Props {
   cartId: string;
   shippingAddressId: string;
   shippingFee?: number;
   shippingService?: string;
+  totalAmount?: number;
+  contentIds?: string[];
   disabled?: boolean;
+  isGuest?: boolean;
+  guestValues?: GuestCheckoutValues;
+  guestItems?: GuestCartItemPayload[];
+  onValidateGuest?: () => boolean;
 }
 
 export default function PayFastButton({
@@ -17,12 +32,72 @@ export default function PayFastButton({
   shippingAddressId,
   shippingFee,
   shippingService,
+  totalAmount,
+  contentIds,
   disabled,
+  isGuest = false,
+  guestValues,
+  guestItems,
+  onValidateGuest,
 }: Props) {
   const [loading, setLoading] = useState(false);
+  const emptyCart = useCartStore((state) => state.emptyCart);
 
   const handlePayNow = async () => {
-    // Validate address is selected
+    if (isGuest) {
+      if (onValidateGuest && !onValidateGuest()) {
+        toast.error("Please complete all required contact & delivery fields");
+        return;
+      }
+      if (!guestValues || !guestItems || guestItems.length === 0) {
+        toast.error("Your cart is empty");
+        return;
+      }
+      if (disabled) {
+        toast.error("Please wait for delivery rates to finish calculating");
+        return;
+      }
+
+      try {
+        setLoading(true);
+        const res = await fetch("/api/payments/payfast/guest-checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...guestValues,
+            shippingFee,
+            shippingService,
+            items: guestItems,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to start guest checkout");
+        }
+
+        if (data.redirect) {
+          trackMetaAddPaymentInfo({
+            value: data.total ?? totalAmount,
+            currency: "ZAR",
+            contentIds: data.contentIds ?? contentIds,
+          });
+          // Clear local cart only once PayFast redirect URL is generated
+          emptyCart();
+          window.location.href = data.redirect;
+        } else {
+          toast.error("No redirect URL returned");
+        }
+      } catch (e: any) {
+        console.error("Guest payment initiation error:", e);
+        toast.error(e.message || "Payment initiation failed");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // Signed-in flow
     if (!shippingAddressId) {
       toast.error("Please add or select a shipping address first");
       return;
@@ -69,8 +144,9 @@ export default function PayFastButton({
       const data = await initRes.json();
       if (data.redirect) {
         trackMetaAddPaymentInfo({
-          value: shippingFee,
+          value: totalAmount ?? shippingFee,
           currency: "ZAR",
+          contentIds,
         });
         window.location.href = data.redirect;
       } else {
@@ -113,7 +189,7 @@ export default function PayFastButton({
           Processing...
         </span>
       ) : (
-        "Continue to Payment"
+        "Pay with PayFast"
       )}
     </Button>
   );

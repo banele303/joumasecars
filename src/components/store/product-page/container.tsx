@@ -23,6 +23,7 @@ import {
   trackMetaCustomizeProduct,
   trackMetaLandingPage,
 } from "@/lib/meta-pixel";
+import { ShieldCheck } from "lucide-react";
 
 interface Props {
   productData: ProductPageDataType;
@@ -249,12 +250,6 @@ const ProductPageContainer = ({ productData, sizeId, children }: Props) => {
   const handleBuyNow = async () => {
     if (!productToBeAddedToCart || isBuyingNow) return;
 
-    if (isLoaded && !isSignedIn) {
-      toast.success("Please sign in to proceed to checkout");
-      router.push("/sign-in?redirect_url=/cart");
-      return;
-    }
-
     const inCart = cartItems?.find(
       (p) =>
         p.productId === productId &&
@@ -270,9 +265,22 @@ const ProductPageContainer = ({ productData, sizeId, children }: Props) => {
       return;
     }
 
+    const latestCart = useCartStore.getState().cart;
+
+    // Express Guest Checkout when not signed in
+    if (isLoaded && !isSignedIn) {
+      trackCheckoutStarted({
+        total: latestCart.reduce((sum, item) => sum + item.price * item.quantity, 0),
+        itemCount: latestCart.reduce((sum, item) => sum + item.quantity, 0),
+        contentIds: latestCart.map((item) => item.productId),
+      });
+      toast.success("Proceeding to express checkout...");
+      router.push("/checkout");
+      return;
+    }
+
     try {
       setIsBuyingNow(true);
-      const latestCart = useCartStore.getState().cart;
       const saved = await saveUserCart(latestCart);
       if (saved) {
         trackCheckoutStarted({
@@ -290,8 +298,7 @@ const ProductPageContainer = ({ productData, sizeId, children }: Props) => {
       const message =
         error instanceof Error ? error.message : "Failed to proceed to checkout";
       if (!isSignedIn || message.toLowerCase().includes("unauthenticated")) {
-        toast.success("Please sign in to proceed to checkout");
-        router.push("/sign-in?redirect_url=/cart");
+        router.push("/checkout");
       } else {
         toast.error(message);
         router.push("/cart");
@@ -373,6 +380,10 @@ const ProductPageContainer = ({ productData, sizeId, children }: Props) => {
       >
         <span>Add to cart</span>
       </button>
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-1 text-[11px] text-gray-500">
+        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+        <span>PayFast · Instant EFT · Visa/Mastercard · Capitec Pay · BobGo Courier</span>
+      </div>
       {/* Share to socials */}
       <SocialShare
         url={`/product/${productData.productSlug}/${productData.variantSlug}`}

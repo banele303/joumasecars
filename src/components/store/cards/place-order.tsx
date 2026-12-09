@@ -1,7 +1,10 @@
 import { ShippingAddress } from "@prisma/client";
 import { BobGoRate } from "@/lib/bobgo/types";
 import { Dispatch, SetStateAction } from "react";
-import PayFastButton from "@/components/store/checkout-page/payfast-button";
+import PayFastButton, {
+  GuestCartItemPayload,
+} from "@/components/store/checkout-page/payfast-button";
+import { GuestCheckoutValues } from "@/components/store/checkout-page/guest-checkout-form";
 import FastDelivery from "./fast-delivery";
 import { SecurityPrivacyCard } from "../product-page/returns-security-privacy-card";
 import { cn } from "@/lib/utils"; 
@@ -16,6 +19,11 @@ interface Props {
   selectedRate: BobGoRate | null;
   onSelectRate: (rate: BobGoRate) => void;
   loadingRates: boolean;
+  isGuest?: boolean;
+  hasAddressReady?: boolean;
+  guestValues?: GuestCheckoutValues;
+  guestItems?: GuestCartItemPayload[];
+  onValidateGuest?: () => boolean;
 }
 
 const PlaceOrderCard = ({
@@ -25,9 +33,15 @@ const PlaceOrderCard = ({
   shippingRates,
   selectedRate,
   onSelectRate,
-  loadingRates
+  loadingRates,
+  isGuest = false,
+  hasAddressReady,
+  guestValues,
+  guestItems,
+  onValidateGuest,
 }: Props) => {
   const { id, coupon, subTotal, shippingFees, total } = cartData;
+  const addressReady = hasAddressReady ?? Boolean(shippingAddress);
 
   let discountedAmount = 0;
   const applicableStoreItems = cartData.cartItems.filter(
@@ -48,10 +62,10 @@ const PlaceOrderCard = ({
       <div className="relative py-4 px-4 sm:px-6 bg-white rounded-xl shadow-sm border border-slate-100">
          <h1 className="text-gray-900 text-lg sm:text-xl font-bold mb-2">Shipping Method</h1>
          {loadingRates && <p className="text-sm text-gray-500">Calculating BobGo courier rates...</p>}
-         {!loadingRates && shippingRates.length === 0 && shippingAddress && (
-             <p className="text-sm text-red-500">No shipping rates available for this address.</p>
+         {!loadingRates && shippingRates.length === 0 && addressReady && (
+             <p className="text-sm text-amber-600">Standard BobGo delivery will apply for this address.</p>
          )}
-         {!shippingAddress && <p className="text-sm text-gray-500">Select an address to calculate location-based shipping rates.</p>}
+         {!addressReady && <p className="text-sm text-gray-500">{isGuest ? "Enter your street, city, province & postal code to calculate delivery." : "Select an address to calculate location-based shipping rates."}</p>}
          
          <div className="space-y-2 mt-2">
              {shippingRates.map(rate => {
@@ -97,33 +111,39 @@ const PlaceOrderCard = ({
         )}
         <Info title="Total" text={`R${total.toFixed(2)}`} isBold noBorder />
       </div>
-      <div>
-        {coupon ? (
-          <div className="flex bg-white rounded-xl overflow-hidden shadow-sm border border-slate-100 min-h-[88px]">
-            <div className="w-3 bg-[#66cdaa] shrink-0" />
-            <div className="px-3 py-2.5 overflow-hidden w-full">
-              <p className="text-lg sm:text-xl font-bold text-[#66cdaa] leading-7 truncate">
-                Coupon applied !
-              </p>
-              <p className="text-sm leading-5 break-words text-zinc-500">
-                ({coupon.code}) ({coupon.discount}%) discount
-              </p>
-              <p className="text-xs sm:text-sm leading-5 break-words text-zinc-400">
-                Coupon applied only to items from {coupon.store.name}
-              </p>
+      {!isGuest && (
+        <div>
+          {coupon ? (
+            <div className="flex bg-white rounded-xl overflow-hidden shadow-sm border border-slate-100 min-h-[88px]">
+              <div className="w-3 bg-[#66cdaa] shrink-0" />
+              <div className="px-3 py-2.5 overflow-hidden w-full">
+                <p className="text-lg sm:text-xl font-bold text-[#66cdaa] leading-7 truncate">
+                  Coupon applied !
+                </p>
+                <p className="text-sm leading-5 break-words text-zinc-500">
+                  ({coupon.code}) ({coupon.discount}%) discount
+                </p>
+                <p className="text-xs sm:text-sm leading-5 break-words text-zinc-400">
+                  Coupon applied only to items from {coupon.store.name}
+                </p>
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="p-4 bg-white rounded-xl shadow-sm border border-slate-100">
-            <ApplyCouponForm cartId={id} setCartData={setCartData} />
-          </div>
-        )}
-      </div>
+          ) : (
+            <div className="p-4 bg-white rounded-xl shadow-sm border border-slate-100">
+              <ApplyCouponForm cartId={id} setCartData={setCartData} />
+            </div>
+          )}
+        </div>
+      )}
       <div className="p-4 bg-white rounded-xl shadow-sm border border-slate-100">
-        {!shippingAddress && (
-          <p className="text-sm text-orange-500 text-center py-2 mb-2">Please select a shipping address first</p>
+        {!addressReady && (
+          <p className="text-sm text-orange-500 text-center py-2 mb-2">
+            {isGuest
+              ? "Please enter your contact & delivery address"
+              : "Please select a shipping address first"}
+          </p>
         )}
-        {shippingAddress && loadingRates && (
+        {addressReady && loadingRates && (
           <p className="text-sm text-gray-500 text-center py-2 mb-2">Calculating delivery cost...</p>
         )}
         <PayFastButton 
@@ -131,7 +151,13 @@ const PlaceOrderCard = ({
           shippingAddressId={shippingAddress?.id || ""}
           shippingFee={selectedRate?.total_charge}
           shippingService={selectedRate ? `${selectedRate.courier_name} - ${selectedRate.service_level_name}` : undefined}
-          disabled={!shippingAddress || loadingRates || (shippingRates.length > 0 && !selectedRate)}
+          totalAmount={total}
+          contentIds={cartData.cartItems.map((i) => i.productId)}
+          disabled={!addressReady || loadingRates}
+          isGuest={isGuest}
+          guestValues={guestValues}
+          guestItems={guestItems}
+          onValidateGuest={onValidateGuest}
         />
       </div>
       <div className="p-4 bg-white px-4 sm:px-6 rounded-xl shadow-sm border border-slate-100">

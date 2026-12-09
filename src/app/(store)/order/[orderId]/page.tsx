@@ -19,7 +19,12 @@ export default async function OrderPage({
     redirect("/")
   }
 
-  const order = await getOrder(orderId)
+  let order = null
+  try {
+    order = await getOrder(orderId)
+  } catch {
+    redirect(`/track-order?orderId=${encodeURIComponent(orderId)}`)
+  }
   if (!order) return redirect("/")
 
   // Get the total count of items across all groups

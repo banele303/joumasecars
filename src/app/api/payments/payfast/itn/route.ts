@@ -159,7 +159,14 @@ export async function POST(req: NextRequest) {
               }],
               buyer: {
                   name: `${fullOrder.shippingAddress.firstName} ${fullOrder.shippingAddress.lastName}`,
-                  email: fullOrder.user?.email || "guest@example.com",
+                  email: (() => {
+                    const userEmail = fullOrder.user?.email || "";
+                    if (userEmail.endsWith("@guest.joumasecars.africa") && fullOrder.shippingAddress.address2) {
+                      const m = fullOrder.shippingAddress.address2.match(/Email:\s*([^\s|]+)/i);
+                      if (m?.[1]) return m[1];
+                    }
+                    return userEmail || "guest@example.com";
+                  })(),
                   phone: fullOrder.shippingAddress.phone,
               },
               items: items

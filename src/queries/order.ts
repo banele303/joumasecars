@@ -5,33 +5,39 @@ import { api, convexMutation, convexQuery, isConvexEnabled } from "@/lib/convex"
 import { ensureSellerSubscription } from "@/lib/subscription-guard";
 import { OrderStatus, ProductStatus } from "@/lib/types";
 import { currentUser } from "@clerk/nextjs/server";
+import { isGuestAuthorizedForOrder } from "@/lib/guest-checkout";
 
 // Function: getOrder
-// Description: Retrieves a specific order by its ID and the current user's ID, including associated groups, items, store information,
-//              item count, and shipping address.
+// Description: Retrieves a specific order by its ID for the authenticated user or an authorized guest session,
+//              including associated groups, items, store information, item count, and shipping address.
 // Parameters:
 //   - params: orderId.
 // Returns: Object containing order details with groups sorted by totalPrice in descending order.
 export const getOrder = async (orderId: string) => {
   // Retrieve current user
   const user = await currentUser();
+  const isGuestAuthorized = !user ? await isGuestAuthorizedForOrder(orderId) : false;
 
-  // Check if user is authenticated
-  if (!user) throw new Error("Unauthenticated.");
+  // Check if user is authenticated or has a signed guest order token
+  if (!user && !isGuestAuthorized) throw new Error("Unauthenticated.");
 
   if (isConvexEnabled()) {
     return await convexQuery(api.orders.getOrder, {
       orderId,
-      userId: user.id,
+      userId: user?.id || "",
     });
   }
 
-  // Get order details, with groups, poroduct items, and ordered by total price
+  // Get order details, with groups, product items, and ordered by total price
   const order = await db.order.findUnique({
-    where: {
-      id: orderId,
-      userId: user.id,
-    },
+    where: user
+      ? {
+          id: orderId,
+          userId: user.id,
+        }
+      : {
+          id: orderId,
+        },
     include: {
       groups: {
         include: {

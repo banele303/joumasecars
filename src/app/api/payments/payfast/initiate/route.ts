@@ -3,21 +3,29 @@ import { currentUser } from "@clerk/nextjs/server";
 import { getPayFastConfig } from "@/lib/payfast/config";
 import { buildRedirectUrl } from "@/lib/payfast/utils";
 import { db } from "@/lib/db";
+import { isGuestAuthorizedForOrder } from "@/lib/guest-checkout";
 
 // Initiate a PayFast payment: expects JSON { orderId: string }
 export async function POST(req: NextRequest) {
   try {
     const user = await currentUser();
-    if (!user) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-
     const { orderId } = await req.json();
     if (!orderId) {
       return NextResponse.json({ error: "Missing orderId" }, { status: 400 });
     }
 
+    const isGuestAuthorized = !user ? await isGuestAuthorizedForOrder(orderId) : false;
+    if (!user && !isGuestAuthorized) {
+      return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+    }
+
     const order = await db.order.findUnique({
-      where: { id: orderId, userId: user.id },
-      include: { paymentDetails: true },
+      where: user ? { id: orderId, userId: user.id } : { id: orderId },
+      include: {
+        paymentDetails: true,
+        shippingAddress: true,
+        user: true,
+      },
     });
     if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
@@ -55,7 +63,14 @@ export async function POST(req: NextRequest) {
     const amountStr = amount.toFixed(2);
 
     // Get email and validate format
-    const email = user.emailAddresses?.[0]?.emailAddress || user.primaryEmailAddress?.emailAddress;
+    let email = user?.emailAddresses?.[0]?.emailAddress || user?.primaryEmailAddress?.emailAddress;
+    if (!email && order.shippingAddress?.address2) {
+      const m = order.shippingAddress.address2.match(/Email:\s*([^\s|]+)/i);
+      if (m?.[1]) email = m[1];
+    }
+    if (!email && order.user?.email && !order.user.email.endsWith("@guest.joumasecars.africa")) {
+      email = order.user.email;
+    }
     if (!email) {
       return NextResponse.json({ error: "User email not found" }, { status: 400 });
     }
@@ -70,8 +85,8 @@ export async function POST(req: NextRequest) {
       ["cancel_url", cfg.cancelUrl],
       ["notify_url", cfg.notifyUrl],
       // Customer details
-      ["name_first", user.firstName || ""],
-      ["name_last", user.lastName || ""],
+      ["name_first", user?.firstName || order.shippingAddress?.firstName || ""],
+      ["name_last", user?.lastName || order.shippingAddress?.lastName || ""],
       ["email_address", email],
       // ["cell_number", ""], // not used
       // Transaction details

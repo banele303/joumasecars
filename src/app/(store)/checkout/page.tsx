@@ -11,7 +11,56 @@ export const dynamic = 'force-dynamic';
 
 export default async function CheckoutPage() {
   const user = await currentUser();
-  if (!user) redirect("/cart");
+
+  // Get list of countries, ensuring South Africa is primary (first)
+  const dbCountries = await db.country.findMany();
+  const countries = dbCountries.sort((a, b) =>
+    a.code === "ZA" ? -1 : b.code === "ZA" ? 1 : a.name.localeCompare(b.name)
+  );
+
+  // Get cookies from the store
+  const cookieStore = cookies();
+  const userCountryCookie = (await cookieStore).get("userCountry");
+
+  // Set default country to South Africa
+  let userCountry: Country = {
+    name: "South Africa",
+    city: "Johannesburg",
+    code: "ZA",
+    region: "Gauteng",
+  };
+
+  // If cookie exists, update the user country
+  if (userCountryCookie) {
+    try {
+      userCountry = JSON.parse(userCountryCookie.value) as Country;
+    } catch {
+      // keep default
+    }
+  }
+
+  if (!user) {
+    const posthog = getPostHogClient();
+    posthog.capture({
+      distinctId: "guest_checkout",
+      event: "checkout_page_viewed",
+      properties: { is_guest: true },
+    });
+
+    return (
+      <div className="bg-[#f4f4f4] min-h-[calc(100vh-65px)]">
+        <div className="max-w-container mx-auto py-5 px-2">
+          <CheckoutContainer
+            isGuest={true}
+            cart={null}
+            countries={countries}
+            addresses={[]}
+            userCountry={userCountry}
+          />
+        </div>
+      </div>
+    );
+  }
 
   // Get user cart
   const cart = await db.cart.findFirst({
@@ -45,35 +94,13 @@ export default async function CheckoutPage() {
   // Get user shipping address
   const addresses = await getUserShippingAddresses();
 
-  // Get list of countries, ensuring South Africa is primary (first)
-  const dbCountries = await db.country.findMany();
-  const countries = dbCountries.sort((a, b) =>
-    a.code === "ZA" ? -1 : b.code === "ZA" ? 1 : a.name.localeCompare(b.name)
-  );
-
-  // Get cookies from the store
-  const cookieStore = cookies();
-  const userCountryCookie = (await cookieStore).get("userCountry");
-
-  // Set default country to South Africa
-  let userCountry: Country = {
-    name: "South Africa",
-    city: "Johannesburg",
-    code: "ZA",
-    region: "Gauteng",
-  };
-
-  // If cookie exists, update the user country
-  if (userCountryCookie) {
-    userCountry = JSON.parse(userCountryCookie.value) as Country;
-  }
-
   return (
     <>
       {/* <Header /> */}
       <div className="bg-[#f4f4f4] min-h-[calc(100vh-65px)]">
         <div className="max-w-container mx-auto py-5 px-2">
           <CheckoutContainer
+            isGuest={false}
             cart={cart}
             countries={countries}
             addresses={addresses}
