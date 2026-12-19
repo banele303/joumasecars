@@ -1,4 +1,5 @@
 import { CartItem } from "@prisma/client";
+import { formatCurrencyZAR } from "@/lib/utils";
 import { ChevronRight, Truck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -64,7 +65,7 @@ export default function CheckoutProductCard({
               <div className="font-bold w-full flex items-start justify-between">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="inline-block whitespace-nowrap text-sm sm:text-base">
-                    R{product.price.toFixed(2)} x {product.quantity}
+                    {formatCurrencyZAR(product.price)} x {product.quantity}
                   </span>
                   {isDiscounted && (
                     <span className="text-xs font-normal text-orange-background">

@@ -1,4 +1,5 @@
 import { CartProductType } from "@/lib/types";
+import { formatCurrencyZAR } from "@/lib/utils";
 import { FC, useState } from "react";
 import { Button } from "../ui/button";
 import { toast } from "sonner";
@@ -79,7 +80,7 @@ const CartSummary: FC<Props> = ({ cartItems, shippingFees }) => {
         <h3 className="flex-1 w-0 min-w-0 text-right">
           <span className="px-0.5 text-black">
             <div className="text-black text-base sm:text-lg inline-block whitespace-nowrap">
-              R{subtotal.toFixed(2)}
+              {formatCurrencyZAR(subtotal, { alwaysShowDecimals: true })}
             </div>
           </span>
         </h3>
@@ -92,7 +93,7 @@ const CartSummary: FC<Props> = ({ cartItems, shippingFees }) => {
           <span className="px-0.5 text-black">
             {shippingFees > 0 ? (
               <div className="text-black text-base sm:text-lg inline-block whitespace-nowrap">
-                R{shippingFees.toFixed(2)}
+                {formatCurrencyZAR(shippingFees, { alwaysShowDecimals: true })}
               </div>
             ) : (
               <span className="text-xs sm:text-sm font-semibold text-emerald-700 whitespace-nowrap">
@@ -121,7 +122,7 @@ const CartSummary: FC<Props> = ({ cartItems, shippingFees }) => {
         <h3 className="flex-1 w-0 min-w-0 text-right">
           <span className="px-0.5 text-black">
             <div className="text-black text-base sm:text-lg inline-block whitespace-nowrap">
-              R{total.toFixed(2)}
+              {formatCurrencyZAR(total, { alwaysShowDecimals: true })}
             </div>
           </span>
         </h3>

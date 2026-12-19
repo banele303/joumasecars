@@ -1,5 +1,5 @@
 import { CartProductType } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrencyZAR } from "@/lib/utils";
 import { FC, useEffect } from "react";
 
 interface SimplifiedSize {
@@ -50,12 +50,14 @@ const ProductPrice: FC<Props> = ({ sizeId, sizes, isCard, handleChange }) => {
       0
     );
 
-    const minPrice = Math.min(...discountedPrices).toFixed(2);
-    const maxPrice = Math.max(...discountedPrices).toFixed(2);
+    const minVal = Math.min(...discountedPrices);
+    const maxVal = Math.max(...discountedPrices);
 
     // If all prices are the same, return a single price; otherwise, return range
     const priceDisplay =
-      minPrice === maxPrice ? `R${minPrice}` : `R${minPrice} - R${maxPrice}`;
+      minVal === maxVal
+        ? formatCurrencyZAR(minVal)
+        : `${formatCurrencyZAR(minVal)} - ${formatCurrencyZAR(maxVal)}`;
 
     return (
       <div>
@@ -89,13 +91,13 @@ const ProductPrice: FC<Props> = ({ sizeId, sizes, isCard, handleChange }) => {
     <div>
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <div className="text-orange-primary inline-block font-bold leading-none">
-          <span className="inline-block text-3xl sm:text-4xl">
-            R{discountedPrice.toFixed(2)}
+          <span className="inline-block text-3xl sm:text-4xl whitespace-nowrap">
+            {formatCurrencyZAR(discountedPrice)}
           </span>
         </div>
         {selectedSize.price !== discountedPrice && (
-          <span className="text-[#999] inline-block text-base sm:text-xl font-normal leading-6 line-through">
-            R{selectedSize.price.toFixed(2)}
+          <span className="text-[#999] inline-block text-base sm:text-xl font-normal leading-6 line-through whitespace-nowrap">
+            {formatCurrencyZAR(selectedSize.price)}
           </span>
         )}
         {selectedSize.discount > 0 && (

@@ -7,7 +7,7 @@ import PayFastButton, {
 import { GuestCheckoutValues } from "@/components/store/checkout-page/guest-checkout-form";
 import FastDelivery from "./fast-delivery";
 import { SecurityPrivacyCard } from "../product-page/returns-security-privacy-card";
-import { cn } from "@/lib/utils"; 
+import { cn, formatCurrencyZAR } from "@/lib/utils"; 
 import { CartWithCartItemsType } from "@/lib/types";
 import ApplyCouponForm from "../forms/apply-coupon";
 
@@ -84,7 +84,7 @@ const PlaceOrderCard = ({
                          <p className="font-medium text-sm truncate text-gray-900">{rate.courier_name}</p>
                          <p className="text-xs text-gray-500">{rate.service_level_name} ({etaLabel})</p>
                      </div>
-                     <p className="font-bold text-sm shrink-0 whitespace-nowrap text-gray-900">R{rate.total_charge.toFixed(2)}</p>
+                     <p className="font-bold text-sm shrink-0 whitespace-nowrap text-gray-900">{formatCurrencyZAR(rate.total_charge, { alwaysShowDecimals: true })}</p>
                  </div>
                  );
              })}
@@ -93,23 +93,23 @@ const PlaceOrderCard = ({
 
       <div className="relative py-4 px-4 sm:px-6 bg-white rounded-xl shadow-sm border border-slate-100">
         <h1 className="text-gray-900 text-xl sm:text-2xl font-bold mb-4">Summary</h1>
-        <Info title="Subtotal" text={`R${subTotal.toFixed(2)}`} />
+        <Info title="Subtotal" text={formatCurrencyZAR(subTotal, { alwaysShowDecimals: true })} />
         <Info
           title="Shipping Fees"
           text={
             selectedRate || shippingFees > 0
-              ? `+R${shippingFees.toFixed(2)}`
+              ? `+${formatCurrencyZAR(shippingFees, { alwaysShowDecimals: true })}`
               : "Calculated via BobGo"
           }
         />
-        <Info title="Taxes" text="+R0.00" />
+        <Info title="Taxes" text="+R 0.00" />
         {coupon && (
           <Info
             title={`Coupon (${coupon.code}) (-${coupon.discount}%)`}
-            text={`-R${discountedAmount.toFixed(2)}`}
+            text={`-${formatCurrencyZAR(discountedAmount, { alwaysShowDecimals: true })}`}
           />
         )}
-        <Info title="Total" text={`R${total.toFixed(2)}`} isBold noBorder />
+        <Info title="Total" text={formatCurrencyZAR(total, { alwaysShowDecimals: true })} isBold noBorder />
       </div>
       {!isGuest && (
         <div>

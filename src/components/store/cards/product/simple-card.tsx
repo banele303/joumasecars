@@ -1,4 +1,5 @@
 import { SimpleProduct } from "@/lib/types";
+import { formatCurrencyZAR } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -22,8 +23,8 @@ export default function ProductCardSimple({
           />
         </div>
         <div className="w-full flex justify-center mb-1 sm:mb-1.5">
-          <div className="py-0.5 sm:py-1 px-2 sm:px-3 bg-[#ff4747] text-white font-bold text-[10px] sm:text-xs rounded-full shadow-sm group-hover:bg-red-600 transition-colors">
-            R{product.price?.toFixed(2)}
+          <div className="py-0.5 sm:py-1 px-2 sm:px-3 bg-[#ff4747] text-white font-bold text-[10px] sm:text-xs rounded-full shadow-sm group-hover:bg-red-600 transition-colors whitespace-nowrap">
+            {formatCurrencyZAR(product.price ?? 0)}
           </div>
         </div>
       </div>

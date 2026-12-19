@@ -7,22 +7,26 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-// Currency formatter for South African Rand (ZAR)
-export const formatCurrencyZAR = (amount: number): string => {
-  try {
-    if (isNaN(amount)) return "R 0.00";
-    return new Intl.NumberFormat("en-ZA", {
-      style: "currency",
-      currency: "ZAR",
-      currencyDisplay: "symbol",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    // Fallback formatting
-    const fixed = Number(amount ?? 0).toFixed(2);
-    return `R ${fixed === "NaN" ? "0.00" : fixed}`;
+// Deterministic South African Rand (ZAR) formatter (e.g. "R 25 000" or "R 25 000.00")
+export const formatCurrencyZAR = (
+  amount: number,
+  options?: { alwaysShowDecimals?: boolean }
+): string => {
+  const num = Number(amount);
+  if (!Number.isFinite(num)) {
+    return options?.alwaysShowDecimals ? "R 0.00" : "R 0";
   }
+
+  const isNegative = num < 0;
+  const abs = Math.abs(num);
+  const hasCents = Math.round((abs % 1) * 100) !== 0;
+  const showDecimals = Boolean(options?.alwaysShowDecimals) || hasCents;
+
+  const fixed = abs.toFixed(showDecimals ? 2 : 0);
+  const [intPart, decPart] = fixed.split(".");
+  const groupedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+  return `${isNegative ? "-" : ""}R ${groupedInt}${decPart ? `.${decPart}` : ""}`;
 };
 
 // Helper function to grid grid classnames dependng on length
